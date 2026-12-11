@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BSC Processes - Observations</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#fff;color:#000;font:14px/1.4 Arial,Helvetica,sans-serif}
+h1{margin:0;padding:12px;text-align:center;font-size:28px;color:#5b2a86;background:#74aec4;border:1px solid #000}
+.who{display:flex;flex-wrap:wrap;gap:10px;padding:10px;background:#eef3f7;border:1px solid #000;border-top:0}
+.who label{flex:1 1 220px;font-weight:700;font-size:13px}
+.who input{display:block;width:100%;margin-top:3px;padding:9px;font:inherit;border:1px solid #555}
+.wrap{overflow-x:auto}
+table{border-collapse:collapse;width:100%;min-width:760px}
+th{background:#00579b;color:#fff;border:1px solid #000;padding:8px;font-size:12px}
+th small{display:block;font-weight:700}
+td{background:#c8c8c8;border:1px solid #000;padding:12px 8px;vertical-align:middle}
+td.kmi{font-weight:700;text-align:center;width:15%;text-transform:uppercase}
+td.kpi{width:19%}
+td.tgt{width:24%;white-space:pre-line}
+td.kai{width:42%}
+.kaitxt{margin-bottom:8px;white-space:pre-line}
+td.kai textarea{display:block;width:100%;min-height:90px;padding:8px;font:inherit;border:1px solid #555;resize:vertical;background:#fff}
+.bar{padding:14px 10px 24px;border:1px solid #000;border-top:0;background:#eef3f7}
+button{font:inherit;font-weight:700;border:0;border-radius:3px;padding:12px 22px;cursor:pointer;background:#00579b;color:#fff}
+button:disabled{opacity:.6}
+#msg{margin-top:10px;font-weight:700}
+.ok{color:#0a6b35}.err{color:#b3261e}
+:focus-visible{outline:3px solid #f5a300;outline-offset:1px}
+</style>
+</head>
+<body>
+<h1>BSC- PROCESSES</h1>
+<div class="who">
+  <label>Name or Employee ID<input id="name" autocomplete="name"></label>
+  <label>Area / Line (optional)<input id="area"></label>
+</div>
+<div class="wrap">
+<table>
+  <thead><tr>
+    <th>KMI<small>(Key Management Index)</small></th>
+    <th>KPI</th>
+    <th>Target 2026</th>
+    <th>KAI<small>(Key Activity Index)</small></th>
+  </tr></thead>
+  <tbody id="rows"></tbody>
+</table>
+</div>
+<div class="bar">
+  <button type="button" id="go">Submit</button>
+  <div id="msg" role="status"></div>
+</div>
+<script>
+// 1. Paste your Power Automate (or Apps Script) URL here. Leave empty for test mode.
+const ENDPOINT = "";
+
+// 2. BSC master. Edit targets, or add KAI text (shown above the observation box).
+const BSC = [
+ {kmi:"Quality Process",kpi:"IMS effectiveness",target:"External\nNC (Major) = 0\nNC (Minor) <= 3 / Audit",kai:""},
+ {kmi:"Quality Process",kpi:"Product Certification compliance",target:"100% Compliance",kai:""},
+ {kmi:"Quality Process",kpi:"Product Quality Processes",target:"FPY\nSS >= 95 %\nATM >= 98 %\nFE >= 95 %",kai:""},
+ {kmi:"Quality Process",kpi:"Voice of Customer (VOC)",target:"On going",kai:""},
+ {kmi:"Quality Process",kpi:"Develop Problem Solving Culture",target:"1 Each Six Sigma (GB) Project = ATM, SS, FE\n8D = All Ext customer complaint - ATM, SS, FE\nWhy Why: SS-120, ATM-100, IQA-80, SMS-30, FE-05",kai:""},
+ {kmi:"Delivery Process",kpi:"LEAN Implementation",target:"TPT: Measure & Set Target\nSMS OEE = 75 %\nFlexibility (+-)10 % / line\nMulti skill 75 %",kai:""},
+ {kmi:"Cost Process",kpi:"Inventory Management Process",target:"Alternate Use of Non-Moving = 25 Lacs\nInventory Variance (+-) < 1 %",kai:""},
+ {kmi:"Cost Process",kpi:"KAIZEN Saving",target:"Total Kaizen = 2 / person\nCost Savings Kaizen 10 % of total Kaizen",kai:""},
+ {kmi:"Cost Process",kpi:"COPQ",target:"Rework Elimination / Line\n10 lacs (Value Term)",kai:""},
+ {kmi:"Plant 5'S",kpi:"Factory premises inside & Outside",target:"3S - Offices\n2S - Inside Plant\n2S - Outside Plant",kai:""},
+ {kmi:"GPS",kpi:"GPS Implementation",target:"GPS score\nSafety = Level 4\nRest = Level 3 (Sustain)",kai:""},
+ {kmi:"Innovation",kpi:"Innovative Idea / Project Implementation",target:"4 Nos",kai:""}
+];
+
+const $ = id => document.getElementById(id);
+const q = new URLSearchParams(location.search);   // QR links: ?area=Line%203&kmi=Cost%20Process
+if (q.get("area")) $("area").value = q.get("area");
+try { $("name").value = localStorage.getItem("obsName") || ""; } catch (e) {}
+const only = q.get("kmi");
+const boxes = [];
+
+function cell(cls, text){ const td = document.createElement("td"); td.className = cls; td.textContent = text; return td; }
+
+BSC.filter(r => !only || r.kmi === only).forEach(r => {
+  const tr = document.createElement("tr");
+  tr.append(cell("kmi", r.kmi), cell("kpi", r.kpi), cell("tgt", r.target));
+  const kai = document.createElement("td"); kai.className = "kai";
+  if (r.kai) { const k = document.createElement("div"); k.className = "kaitxt"; k.textContent = r.kai; kai.append(k); }
+  const ta = document.createElement("textarea");
+  ta.setAttribute("aria-label", "Observation for " + r.kpi);
+  kai.append(ta); tr.append(kai); $("rows").append(tr);
+  boxes.push({r, ta});
+});
+
+function say(t, cls){ $("msg").className = cls || ""; $("msg").textContent = t; }
+
+$("go").onclick = async () => {
+  const name = $("name").value.trim(), area = $("area").value.trim();
+  const filled = boxes.filter(b => b.ta.value.trim());
+  if (!name) { $("name").focus(); say("Enter your Name or Employee ID.", "err"); return; }
+  if (!filled.length) { say("Write at least one observation before submitting.", "err"); return; }
+  try { localStorage.setItem("obsName", name); } catch (e) {}
+  const stamp = new Date().toISOString();
+  const items = filled.map(b => ({timestamp:stamp, name, area, kmi:b.r.kmi, kpi:b.r.kpi, target:b.r.target, kai:b.r.kai, observation:b.ta.value.trim()}));
+  if (!ENDPOINT) {
+    say("Test mode (no save URL set). " + items.length + " observation(s) would be sent:\n" + JSON.stringify(items, null, 2), "ok");
+    $("msg").style.whiteSpace = "pre-wrap";
+    return;
+  }
+  $("go").disabled = true; say("Saving...");
+  try {
+    for (const it of items) {
+      await fetch(ENDPOINT, {method:"POST", mode:"no-cors", headers:{"Content-Type":"text/plain"}, body:JSON.stringify(it)});
+    }
+    say(items.length + " observation(s) saved. Thank you.", "ok");
+    filled.forEach(b => b.ta.value = "");
+  } catch (err) { say("Could not save. Check your connection and try again.", "err"); }
+  $("go").disabled = false;
+};
+</script>
+</body>
+</html>
